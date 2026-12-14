@@ -20,6 +20,24 @@ export const judgeSubmission = async (
                 "Submission not found"
             );
         }
+
+        // Idempotency: if a previous attempt already reached a final
+        // state, don't judge (and re-publish / re-score) again.
+        const FINAL_STATUSES = [
+            "accepted",
+            "wrong_answer",
+            "time_limit_exceeded",
+            "memory_limit_exceeded",
+            "runtime_error",
+            "compile_error"
+        ];
+        if (FINAL_STATUSES.includes(submission.status)) {
+            console.log(
+                `Skipping already-judged submission ${submissionId} (${submission.status})`
+            );
+            return submission;
+        }
+
         submission.status = "judging";
         await submission.save();
         const problem =

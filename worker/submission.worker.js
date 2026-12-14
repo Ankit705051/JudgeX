@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { redis } from "../config/redis.js";
 import { connectDB } from "../database/db.js";
 import { judgeSubmission } from "../services/judegXsubmission.js";
+import { Submission } from "../schema/submission.js";
 
 
 dotenv.config();
@@ -96,11 +97,39 @@ const startWorker = async () => {
         );
         submissionWorker.on(
             "failed",
-            (job,error)=>{
+            async (job,error)=>{
                 console.error(
                     `Job ${job?.id} failed`,
                     error.message
                 );
+
+                // If the job exhausted all retries, don't leave the
+                // submission stuck in "judging"/"pending" forever.
+                const maxAttempts =
+                    job?.opts?.attempts ?? 3;
+                if (
+                    job?.data?.submissionId &&
+                    job.attemptsMade >= maxAttempts
+                ) {
+                    try {
+                        await Submission.findByIdAndUpdate(
+                            job.data.submissionId,
+                            {
+                                status: "runtime_error",
+                                errorOutput:
+                                    `Judge job failed after ${maxAttempts} attempts: ${error.message}`,
+                            }
+                        );
+                        console.log(
+                            `Marked submission ${job.data.submissionId} as runtime_error (attempts exhausted)`
+                        );
+                    } catch (updateError) {
+                        console.error(
+                            "Failed to mark submission as failed:",
+                            updateError
+                        );
+                    }
+                }
             }
         );
         submissionWorker.on(

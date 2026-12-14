@@ -181,6 +181,12 @@ export const getcontestSubmissionDetails=async(req,res)=>{
         if(!submissions){
             return sendError(res,404,"submissionnot found");
         }
+        // IDOR guard: only the owner or an admin may read a submission.
+        const isOwner =
+            submissions.userId?.toString() === req.user._id.toString();
+        if (!isOwner && req.user.role !== "admin") {
+            return sendError(res,403,"You cannot access this submission");
+        }
         return sendSuccess(res,200,"submission retrived",submissions);
 
     }catch(error){

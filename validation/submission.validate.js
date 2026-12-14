@@ -8,7 +8,8 @@ export const createSubmissionSchema = z.object({
     code: z
         .string()
         .trim()
-        .min(1, "Code cannot be empty"),
+        .min(1, "Code cannot be empty")
+        .max(100000, "Code cannot exceed 100KB"),
 
     language: z.enum([
         "cpp",

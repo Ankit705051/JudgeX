@@ -72,6 +72,13 @@ export const getSubmissionById = async (req, res) => {
         if (!submission) {
             return sendError(res,404,"Submission not found");
         }
+        // IDOR guard: only the owner or an admin may read a submission.
+        const isOwner =
+            submission.userId?._id?.toString() === req.user._id.toString() ||
+            submission.userId?.toString() === req.user._id.toString();
+        if (!isOwner && req.user.role !== "admin") {
+            return sendError(res,403,"You cannot access this submission");
+        }
         return sendSuccess(res,200,"Submission found",submission);
     } catch (error) {
         console.error(
